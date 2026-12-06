@@ -531,6 +531,23 @@ dialog::backdrop { background: rgba(10, 10, 14, .62); }
 .opt-row b { display: block; font-size: 1.05rem; }
 .opt-row small { font-size: .86rem; color: var(--muted); }
 .opt-row.col { flex-direction: column; align-items: stretch; gap: .35rem; cursor: default; }
+.opt-row.wrap { flex-wrap: wrap; row-gap: .55rem; }
+.opt-row:not(.col) > span { flex: 1 1 12rem; min-width: 0; }
+.select {
+  height: 40px;
+  max-width: 100%;
+  padding: 0 2.1rem 0 .75rem;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--panel-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23a3abcf' stroke-width='2'/%3E%3C/svg%3E") no-repeat right .7rem center / 12px 8px;
+  color: var(--fg);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.select:focus { outline: none; border-color: var(--purple); }
 .switch {
   position: relative;
   flex: none;
@@ -549,7 +566,7 @@ dialog::backdrop { background: rgba(10, 10, 14, .62); }
 .switch:checked::before { transform: translateX(20px); }
 input[type="range"] { width: 100%; height: 28px; margin: 0; accent-color: var(--purple); }
 .dlg-foot { display: flex; justify-content: flex-end; gap: .6rem; margin-top: 1rem; }
-.fine { margin: .9rem 0 0; font-size: .84rem; line-height: 1.45; color: var(--muted); }
+.fine { margin: .9rem 0 0; font-size: .84rem; line-height: 1.45; color: var(--muted); overflow-wrap: anywhere; }
 kbd { font-family: var(--font-num); font-size: .7rem; padding: .1rem .35rem; border-radius: 5px; border: 1px solid var(--line); background: var(--panel-2); }
 @media (hover: none) { .kbd-hint { display: none; } }
 
@@ -780,6 +797,13 @@ kbd { font-family: var(--font-num); font-size: .7rem; padding: .1rem .35rem; bor
       <button class="icon-btn" value="close" aria-label="Close options"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
     <label class="opt-row"><span><b>Sound</b><small>Your clips from /sound plus countdown beeps</small></span><input type="checkbox" class="switch" data-opt="sound"></label>
+    <div class="opt-row wrap" style="cursor:default"><span><b>Sound engine</b><small>Hear nothing? Try the other one</small></span>
+      <div class="seg" role="radiogroup" aria-label="Sound engine">
+        <label><input type="radio" name="engine" value="auto"><span>Auto</span></label>
+        <label><input type="radio" name="engine" value="media"><span>Media</span></label>
+        <label><input type="radio" name="engine" value="webaudio"><span>Web Audio</span></label>
+      </div>
+    </div>
     <div class="opt-row col"><span><b>Volume</b></span><input type="range" id="volume" min="0" max="1" step="0.05" aria-label="Volume"></div>
     <div class="opt-row" style="cursor:default"><span><b>Countdown beeps</b><small>Last seconds of every interval</small></span>
       <div class="seg" role="radiogroup" aria-label="Countdown beeps">
@@ -789,12 +813,21 @@ kbd { font-family: var(--font-num); font-size: .7rem; padding: .1rem .35rem; bor
       </div>
     </div>
     <label class="opt-row"><span><b>Halfway beep</b><small>Double beep halfway through work</small></span><input type="checkbox" class="switch" data-opt="halfway"></label>
-    <label class="opt-row" data-need="voice"><span><b>Voice coach</b><small>Calls out work, rest and exercise names</small></span><input type="checkbox" class="switch" data-opt="voice"></label>
+    <label class="opt-row" data-need="voice"><span><b>Voice coach</b><small>Calls out work, rest and exercise names. Chinese names get a Chinese voice</small></span><input type="checkbox" class="switch" data-opt="voice"></label>
+    <div class="opt-row wrap" data-need="voice" style="cursor:default"><span><b>Voice language</b><small id="voiceDiag"></small></span>
+      <select id="voiceLang" class="select" aria-label="Voice language">
+        <option value="auto">Auto (phone language)</option>
+        <option value="en">English</option>
+        <option value="zh">普通话 Mandarin</option>
+        <option value="yue">粵語 Cantonese</option>
+        <option value="es">Español</option>
+      </select>
+    </div>
     <label class="opt-row" data-need="vibrate"><span><b>Vibrate</b><small>Buzz on every change</small></span><input type="checkbox" class="switch" data-opt="vibrate"></label>
     <label class="opt-row"><span><b>Screen flash</b><small>Flash the screen on every change</small></span><input type="checkbox" class="switch" data-opt="flash"></label>
     <label class="opt-row" data-need="wake"><span><b>Keep screen on</b><small>While a workout is in progress</small></span><input type="checkbox" class="switch" data-opt="wake"></label>
-    <div class="dlg-foot"><button type="button" class="btn" id="testSound">Test sound</button></div>
-    <p class="fine">On iPhone, turn off silent mode to hear the beeps.<span class="kbd-hint"><br>Shortcuts: <kbd>Space</kbd> start/pause · <kbd>←</kbd> <kbd>→</kbd> skip · <kbd>R</kbd> reset · <kbd>M</kbd> mute · <kbd>F</kbd> full screen</span></p>
+    <div class="dlg-foot"><button type="button" class="btn" id="testVoice" data-need="voice">Test voice</button><button type="button" class="btn primary" id="testSound">Test sound</button></div>
+    <p class="fine"><span id="audioDiag"></span><span class="kbd-hint"><br>Shortcuts: <kbd>Space</kbd> start/pause · <kbd>←</kbd> <kbd>→</kbd> skip · <kbd>R</kbd> reset · <kbd>M</kbd> mute · <kbd>F</kbd> full screen</span></p>
   </form>
 </dialog>
 
@@ -884,7 +917,7 @@ kbd { font-family: var(--font-num); font-size: .7rem; padding: .1rem .35rem; bor
     { key: 'prepare', label: 'Prepare',   hint: 'before start',     type: 'time',  min: 0, max: 300 }
   ];
   const DEFAULT_CFG = { work: 20, rest: 10, rounds: 8, sets: 1, setRest: 60, prepare: 10, exercises: '', cycle: 'round' };
-  const DEFAULT_OPTS = { sound: true, volume: 0.85, countdown: 5, halfway: true, voice: false, vibrate: true, flash: true, wake: true };
+  const DEFAULT_OPTS = { sound: true, volume: 0.85, countdown: 5, halfway: true, voice: false, vibrate: true, flash: true, wake: true, engine: 'auto', voiceLang: 'auto' };
 
   // Stored in the same shape as the original app's presets
   const BUILTIN = [
@@ -977,20 +1010,125 @@ kbd { font-family: var(--font-num); font-size: .7rem; padding: .1rem .35rem; bor
   const segRemaining = (t = now()) => S.status === 'running' ? Math.max(0, S.segEnd - t) : S.status === 'paused' ? S.remMs : 0;
 
   /* ================= Sound =================
-     Clips are fetched once and decoded into Web Audio buffers: instant,
-     overlap-safe and unlocked on the first tap (needed on iPhone).
-     Falls back to <audio> elements (e.g. when opened from file://)
-     and to synthesized tones while the clips are still loading. */
+     Two ways to play sound:
+     - "media": plain <audio> elements (your clips + small generated beep files). Plays on
+       iPhone even in silent mode, like the original page did. Default on phones.
+     - "webaudio": decoded buffers + oscillators. Instant and mixes with music, but iPhone
+       mutes it whenever silent mode is on. Default on computers. */
+  const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const IS_TOUCH = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+
+  // Builds a short WAV file in memory. tones = [[frequency, seconds, gapAfter], ...]
+  function toneWav(tones, vol = 0.85) {
+    const rate = 22050;
+    const total = tones.reduce((a, t) => a + t[1] + (t[2] || 0), 0);
+    const n = Math.ceil(total * rate);
+    const buf = new ArrayBuffer(44 + n * 2);
+    const v = new DataView(buf);
+    const str = (o, txt) => { for (let i = 0; i < txt.length; i++) v.setUint8(o + i, txt.charCodeAt(i)); };
+    str(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); str(8, 'WAVE'); str(12, 'fmt ');
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    str(36, 'data'); v.setUint32(40, n * 2, true);
+    let i = 0;
+    tones.forEach(([f, d, gap]) => {
+      const len = Math.round(d * rate);
+      for (let k = 0; k < len && i < n; k++, i++) {
+        const t = k / rate;
+        const env = Math.min(1, t / 0.005) * Math.min(1, (d - t) / (d * 0.5));
+        v.setInt16(44 + i * 2, Math.round(Math.sin(2 * Math.PI * f * t) * env * vol * 32767), true);
+      }
+      i += Math.round((gap || 0) * rate);
+    });
+    return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+  }
+
   const Sound = {
     files: { work: 'sound/1.mp3', rest: 'sound/2.wav', setComplete: 'sound/3.wav', complete: 'sound/4.wav' },
-    ctx: null, master: null, offline: null, raw: {}, buf: {}, el: {}, live: new Set(),
+    tones: {
+      tick: [[1200, 0.15]],
+      last: [[1500, 0.15]],
+      half: [[1000, 0.12, 0.06], [1000, 0.12]],
+      // stand-ins if a clip can't be loaded
+      work_: [[880, 0.12], [1320, 0.35]],
+      rest_: [[660, 0.15], [440, 0.35]],
+      setComplete_: [[523, 0.15], [659, 0.15], [784, 0.4]],
+      complete_: [[523, 0.15], [659, 0.15], [784, 0.15], [1047, 0.6]]
+    },
+    ctx: null, master: null, offline: null, raw: {}, buf: {}, live: new Set(), fetched: false,
+    media: {}, mediaBuilt: false, lastError: '',
 
+    engine() {
+      if (opts.engine === 'media' || opts.engine === 'webaudio') return opts.engine;
+      return IS_TOUCH || IS_IOS ? 'media' : 'webaudio';
+    },
+    init() { if (this.engine() === 'media') this.buildMedia(); else this.preload(); },
+    note(e) {
+      if (e && e.name === 'AbortError') return;   // a pause() interrupted a play(): harmless
+      this.lastError = typeof e === 'string' ? e : (e && (e.name || e.message)) || 'unknown error';
+      renderDiag();
+    },
+
+    /* ---- media engine ---- */
+    buildMedia() {
+      if (this.mediaBuilt) return;
+      this.mediaBuilt = true;
+      Object.entries(this.files).forEach(([k, url]) => { this.media[k] = this.newEl(url, this.tones[k + '_'], k); });
+      ['tick', 'last', 'half'].forEach(k => { this.media[k] = this.newEl(toneWav(this.tones[k]), null, k); });
+    },
+    newEl(src, fallback, name) {
+      const a = new Audio();
+      a.preload = 'auto';
+      a.addEventListener('error', () => {
+        if (fallback && !a._fallback) { a._fallback = true; a.src = toneWav(fallback); this.note(`couldn’t load the ${name} clip`); }
+      });
+      a.src = src;
+      a.volume = opts.volume;
+      return a;
+    },
+    // iPhone only lets an <audio> element play from code after it has played once inside a tap
+    prime(a) {
+      if (a._primed) return;
+      a._primed = true;
+      a._priming = true;
+      a.muted = true;
+      const fail = e => {
+        a._priming = false; a._primed = false; a.muted = false;
+        this.note(e);
+        if (a._want) { a._want = false; this.playEl(a); }
+      };
+      try {
+        const p = a.play();
+        if (p && p.then) {
+          p.then(() => {
+            a._priming = false;
+            if (a._want) { a._want = false; try { a.currentTime = 0; } catch (e) { /* ignore */ } a.muted = false; }
+            else { a.pause(); a.muted = false; try { a.currentTime = 0; } catch (e) { /* ignore */ } }
+          }, fail);
+        } else { a._priming = false; if (!a._want) a.pause(); a.muted = false; }
+      } catch (e) { fail(e); }
+    },
+    playEl(a) {
+      if (!a) return;
+      a.volume = opts.volume;
+      if (a._priming) { a._want = true; return; }
+      try { a.pause(); a.currentTime = 0; } catch (e) { /* not loaded yet */ }
+      a.muted = false;
+      try {
+        const p = a.play();
+        if (p && p.then) p.then(() => { if (this.lastError) { this.lastError = ''; renderDiag(); } }, e => this.note(e));
+      } catch (e) { this.note(e); }
+    },
+
+    /* ---- Web Audio engine ---- */
     preload() {
+      if (this.fetched) return;
+      this.fetched = true;
       Object.entries(this.files).forEach(([k, url]) => {
-        if (location.protocol === 'file:') { this.useElement(k); return; }
-        fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+        if (location.protocol === 'file:') return;
+        fetch(url).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
           .then(ab => { this.raw[k] = ab; this.decode(k); })
-          .catch(() => this.useElement(k));
+          .catch(e => this.note(`couldn’t load the ${k} clip (${e.message})`));
       });
     },
     // Decode before the first tap with an OfflineAudioContext, so the very first cue is already your clip
@@ -1002,80 +1140,17 @@ kbd { font-family: var(--font-num); font-size: .7rem; padding: .1rem .35rem; bor
       }
       return this.offline;
     },
-    useElement(k) {
-      if (this.el[k]) return;
-      const a = new Audio(this.files[k]);
-      a.preload = 'auto';
-      a.volume = opts.volume;
-      this.el[k] = a;
-    },
-    unlock() {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!this.ctx && AC) {
-        try {
-          this.ctx = new AC();
-          this.master = this.ctx.createGain();
-          this.master.gain.value = opts.volume;
-          this.master.connect(this.ctx.destination);
-          const silent = this.ctx.createBufferSource();
-          silent.buffer = this.ctx.createBuffer(1, 1, 22050);
-          silent.connect(this.ctx.destination);
-          silent.start(0);
-          Object.keys(this.raw).forEach(k => this.decode(k));
-        } catch (e) { this.ctx = null; }
-      }
-      this.resume();
-      Object.values(this.el).forEach(a => {   // prime <audio> fallbacks inside the tap
-        if (a._primed) return;
-        a._primed = true;
-        a.muted = true;
-        const p = a.play();
-        if (p && p.then) p.then(() => { a.pause(); a.currentTime = 0; a.muted = false; }, () => { a.muted = false; });
-        else { a.pause(); a.muted = false; }
-      });
-    },
-    resume() { if (this.ctx && this.ctx.state !== 'running') { const p = this.ctx.resume(); if (p && p.catch) p.catch(() => {}); } },
     decode(k) {
       const ab = this.raw[k], d = this.decoder();
       if (!ab || !d) return;   // no decoder yet: retried on the first tap
       delete this.raw[k];
       try {
-        const p = d.decodeAudioData(ab, b => { this.buf[k] = b; }, () => this.useElement(k));
+        const p = d.decodeAudioData(ab, b => { this.buf[k] = b; }, () => this.note(`couldn’t decode the ${k} clip`));
         if (p && p.catch) p.catch(() => {});
-      } catch (e) { this.useElement(k); }
+      } catch (e) { this.note(e); }
     },
-    setVolume(v) {
-      if (this.master) this.master.gain.value = v;
-      Object.values(this.el).forEach(a => { a.volume = v; });
-    },
-    play(k) {
-      if (!opts.sound) return;
-      if (this.ctx && this.buf[k]) {
-        try {
-          const s = this.ctx.createBufferSource();
-          s.buffer = this.buf[k];
-          s.connect(this.master);
-          s.onended = () => this.live.delete(s);
-          this.live.add(s);
-          s.start();
-          return;
-        } catch (e) { /* fall through */ }
-      }
-      const a = this.el[k];
-      if (a) {
-        try { a.pause(); a.currentTime = 0; a.volume = opts.volume; const p = a.play(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* ignore */ }
-        return;
-      }
-      const tones = {
-        work: [[880, .12], [1320, .35]],
-        rest: [[660, .15], [440, .35]],
-        setComplete: [[523, .15], [659, .15], [784, .4]],
-        complete: [[523, .15], [659, .15], [784, .15], [1047, .6]]
-      }[k] || [];
-      let at = 0;
-      tones.forEach(([f, d]) => { this.beep(f, d, .7, at); at += d * .9; });
-    },
-    beep(freq, dur, vol = .75, delay = 0) {
+    resume() { if (this.ctx && this.ctx.state !== 'running') { const p = this.ctx.resume(); if (p && p.catch) p.catch(e => this.note(e)); } },
+    beep(freq, dur, vol = 0.8, delay = 0) {
       if (!opts.sound || !this.ctx) return;
       try {
         const c = this.ctx, t0 = c.currentTime + delay;
@@ -1091,40 +1166,194 @@ kbd { font-family: var(--font-num); font-size: .7rem; padding: .1rem .35rem; bor
         this.live.add(o);
         o.start(t0);
         o.stop(t0 + dur + 0.02);
-      } catch (e) { /* ignore */ }
+      } catch (e) { this.note(e); }
+    },
+    oscTones(tones) {
+      let at = 0;
+      (tones || []).forEach(([f, d, gap]) => { this.beep(f, d, 0.8, at); at += d + (gap || 0); });
+    },
+
+    /* ---- shared ---- */
+    unlock() {
+      if (this.engine() === 'media') {
+        this.buildMedia();
+        Object.values(this.media).forEach(a => this.prime(a));
+        return;
+      }
+      this.preload();
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!this.ctx && AC) {
+        try {
+          this.ctx = new AC();
+          this.master = this.ctx.createGain();
+          this.master.gain.value = opts.volume;
+          this.master.connect(this.ctx.destination);
+          const silent = this.ctx.createBufferSource();
+          silent.buffer = this.ctx.createBuffer(1, 1, 22050);
+          silent.connect(this.ctx.destination);
+          silent.start(0);
+          if (this.ctx.addEventListener) this.ctx.addEventListener('statechange', () => renderDiag());
+          Object.keys(this.raw).forEach(k => this.decode(k));
+        } catch (e) { this.ctx = null; this.note(e); }
+      }
+      this.resume();
+    },
+    play(k) {
+      if (!opts.sound) return;
+      if (this.engine() === 'media') { this.buildMedia(); this.playEl(this.media[k]); return; }
+      if (this.ctx && this.buf[k]) {
+        try {
+          const src = this.ctx.createBufferSource();
+          src.buffer = this.buf[k];
+          src.connect(this.master);
+          src.onended = () => this.live.delete(src);
+          this.live.add(src);
+          src.start();
+          return;
+        } catch (e) { this.note(e); }
+      }
+      this.oscTones(this.tones[k + '_']);
+    },
+    // Short beeps: 'tick' (countdown), 'last' (final second), 'half' (halfway)
+    cue(k) {
+      if (!opts.sound) return;
+      if (this.engine() === 'media') { this.buildMedia(); this.playEl(this.media[k]); return; }
+      this.oscTones(this.tones[k]);
+    },
+    setVolume(v) {
+      if (this.master) this.master.gain.value = v;
+      Object.values(this.media).forEach(a => { a.volume = v; });
     },
     stopAll() {
-      this.live.forEach(s => { try { s.stop(); } catch (e) { /* already stopped */ } });
+      this.live.forEach(src => { try { src.stop(); } catch (e) { /* already stopped */ } });
       this.live.clear();
-      Object.values(this.el).forEach(a => { try { a.pause(); a.currentTime = 0; } catch (e) { /* ignore */ } });
+      Object.values(this.media).forEach(a => { a._want = false; if (!a._priming) { try { a.pause(); a.currentTime = 0; } catch (e) { /* ignore */ } } });
+    },
+    status() {
+      const auto = opts.engine === 'auto' ? ' (auto)' : '';
+      let s;
+      if (this.engine() === 'media') {
+        const els = Object.values(this.media);
+        const loaded = Object.keys(this.files).filter(k => this.media[k] && this.media[k].readyState >= 2 && !this.media[k]._fallback).length;
+        const unlocked = els.length > 0 && els.every(a => a._primed && !a._priming);
+        s = `Media player${auto} · ${loaded}/4 clips loaded · ${unlocked ? 'ready' : 'tap anywhere to enable'}`;
+        if (IS_IOS) s += ' · on iPhone, use the volume buttons';
+      } else {
+        s = `Web Audio${auto} · ${this.ctx ? this.ctx.state + ' · ' + this.ctx.sampleRate + ' Hz' : 'tap anywhere to enable'} · ${Object.keys(this.buf).length}/4 clips ready`;
+        if (IS_IOS) s += ' · muted by iPhone silent mode';
+      }
+      if (this.lastError) s += ` · last error: ${this.lastError}`;
+      return s;
     }
   };
 
-  /* ================= Voice, vibration, flash, wake lock ================= */
+  /* ================= Voice coach =================
+     Prompts are spoken in the chosen language; exercise names are matched to a voice by
+     their script, so 深蹲 gets a Chinese voice even when the prompts are in English. */
+  const VOICE = {
+    en: { name: 'English', codes: ['en-US', 'en-GB', 'en-AU', 'en-IN', 'en'], t: {
+      ready: 'Get ready', readyFirst: 'Get ready. First up', work: 'Work', last: 'Last round', rest: 'Rest', restNext: 'Rest. Next up',
+      half: 'Halfway', setDone: n => `Set ${n} done. Take a break.`, done: 'Workout complete. Great job!', on: 'Voice coach on' } },
+    zh: { name: '普通话', codes: ['zh-CN', 'cmn-CN', 'cmn-Hans-CN', 'zh-Hans-CN', 'zh-Hans', 'zh-SG', 'zh-TW', 'cmn-TW', 'zh', 'cmn'], t: {
+      ready: '准备', readyFirst: '准备，第一个', work: '开始', last: '最后一轮', rest: '休息', restNext: '休息，下一个',
+      half: '一半了', setDone: n => `第${n}组完成，休息一下`, done: '训练完成，干得好！', on: '语音教练已开启' } },
+    yue: { name: '粵語', codes: ['zh-HK', 'yue-HK', 'yue-Hant-HK', 'zh-Hant-HK', 'zh-MO', 'yue'], t: {
+      ready: '準備', readyFirst: '準備，第一個', work: '開始', last: '最後一輪', rest: '休息', restNext: '休息，下一個',
+      half: '一半喇', setDone: n => `第${n}組完成，抖下先`, done: '練完喇，做得好！', on: '語音教練已開啟' } },
+    es: { name: 'Español', codes: ['es-ES', 'es-US', 'es-MX', 'es'], t: {
+      ready: 'Prepárate', readyFirst: 'Prepárate. Primero', work: '¡Vamos!', last: 'Última ronda', rest: 'Descanso', restNext: 'Descanso. Siguiente',
+      half: 'Mitad', setDone: n => `Serie ${n} terminada. Descansa.`, done: 'Entrenamiento completado. ¡Buen trabajo!', on: 'Entrenador de voz activado' } },
+    ja: { name: '日本語', codes: ['ja-JP', 'ja'] },
+    ko: { name: '한국어', codes: ['ko-KR', 'ko'] }
+  };
+  const HAN = /[㐀-鿿豈-﫿]/;
+
   const Voice = {
     ok: 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window,
-    voice: null,
-    pick() {
-      const vs = speechSynthesis.getVoices();
-      this.voice = vs.find(v => /^en[-_](US|GB)/i.test(v.lang) && v.localService) || vs.find(v => /^en/i.test(v.lang)) || null;
+    cache: {},
+    keep: [],
+    lang() {
+      if (VOICE[opts.voiceLang] && VOICE[opts.voiceLang].t) return opts.voiceLang;
+      const l = (navigator.language || 'en').toLowerCase();
+      if (/^(yue|zh-(hk|mo)|zh-hant-hk)/.test(l)) return 'yue';
+      if (/^zh/.test(l)) return 'zh';
+      if (/^es/.test(l)) return 'es';
+      return 'en';
     },
-    say(text) {
-      if (!this.ok || !opts.voice || !text) return;
-      try {
-        speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(text);
-        if (this.voice) u.voice = this.voice;
-        u.lang = this.voice ? this.voice.lang : 'en-US';
-        u.rate = 1.05;
+    t() { return VOICE[this.lang()].t; },
+    find(lang) {
+      if (!this.ok || !VOICE[lang]) return null;
+      if (lang in this.cache) return this.cache[lang];
+      const vs = speechSynthesis.getVoices() || [];
+      const norm = x => String(x || '').replace(/_/g, '-').toLowerCase();
+      let hit = null;
+      for (const code of VOICE[lang].codes) {
+        const c = code.toLowerCase();
+        const m = vs.filter(v => norm(v.lang) === c || (!c.includes('-') && norm(v.lang).split('-')[0] === c));
+        if (m.length) { hit = m.find(v => v.localService) || m[0]; break; }
+      }
+      if (vs.length) this.cache[lang] = hit;
+      return hit;
+    },
+    // Which voice should read this piece of text?
+    langFor(text, promptLang) {
+      if (/[぀-ヿ]/.test(text)) return 'ja';
+      if (/[가-힯]/.test(text)) return 'ko';
+      if (HAN.test(text)) return promptLang === 'yue' ? 'yue' : 'zh';
+      if ((promptLang === 'zh' || promptLang === 'yue') && /[a-z]/i.test(text)) return 'en';
+      return promptLang;
+    },
+    say(...parts) { if (opts.voice) this.speak(parts); },
+    speak(parts) {
+      if (!this.ok) return;
+      try { this.speakNow(parts); } catch (e) { /* never let speech break the timer */ }
+    },
+    speakNow(parts) {
+      parts = parts.filter(Boolean).map(String);
+      if (!parts.length) return;
+      const pl = this.lang();
+      const groups = [];
+      parts.forEach(text => {
+        const lang = this.langFor(text, pl);
+        const prev = groups[groups.length - 1];
+        if (prev && prev.lang === lang) prev.text += (HAN.test(prev.text.slice(-1)) ? '，' : ', ') + text;
+        else groups.push({ lang, text });
+      });
+      const utterances = groups.map(g => {
+        let lang = g.lang, v = this.find(lang);
+        if (!v && lang === 'yue' && this.find('zh')) { lang = 'zh'; v = this.find('zh'); }        // no Cantonese voice: Mandarin reads it
+        else if (!v && lang === 'zh' && this.find('yue')) { lang = 'yue'; v = this.find('yue'); }  // and the other way round
+        const u = new SpeechSynthesisUtterance(g.text);
+        u.lang = v ? String(v.lang).replace(/_/g, '-') : VOICE[lang].codes[0];
+        if (v) u.voice = v;
+        u.rate = lang === 'en' || lang === 'es' ? 1.05 : 1;
         u.volume = Math.min(1, opts.volume + 0.15);
-        speechSynthesis.speak(u);
-      } catch (e) { /* ignore */ }
+        return u;
+      });
+      const busy = speechSynthesis.speaking || speechSynthesis.pending;
+      if (busy) speechSynthesis.cancel();
+      this.keep = utterances;   // keeps them from being garbage-collected mid-sentence (Chrome bug)
+      const go = () => { try { utterances.forEach(u => speechSynthesis.speak(u)); } catch (e) { /* ignore */ } };
+      if (busy) setTimeout(go, 60); else go();   // Android Chrome can drop a speak() right after cancel()
     },
-    cancel() { if (this.ok) { try { speechSynthesis.cancel(); } catch (e) { /* ignore */ } } }
+    cancel() { if (this.ok) { try { speechSynthesis.cancel(); } catch (e) { /* ignore */ } } },
+    status() {
+      if (!this.ok) return 'This browser has no speech support';
+      const pl = this.lang();
+      const v = this.find(pl);
+      let s = `${VOICE[pl].name}${opts.voiceLang === 'auto' ? ' (phone language)' : ''} · ${v ? v.name : 'system default voice'}`;
+      const vs = speechSynthesis.getVoices() || [];
+      const needsHan = exerciseList(cfg).some(x => HAN.test(x)) || pl === 'zh' || pl === 'yue';
+      if (vs.length && needsHan && !this.find('zh') && !this.find('yue')) {
+        s += IS_IOS
+          ? ' · No Chinese voice installed: add one in Settings → Accessibility → Spoken Content → Voices'
+          : ' · No Chinese voice installed: add one in your phone’s text-to-speech settings';
+      }
+      return s;
+    }
   };
-  if (Voice.ok) {
-    Voice.pick();
-    if ('onvoiceschanged' in speechSynthesis) speechSynthesis.onvoiceschanged = () => Voice.pick();
+  if (Voice.ok && 'onvoiceschanged' in speechSynthesis) {
+    speechSynthesis.onvoiceschanged = () => { Voice.cache = {}; renderVoiceDiag(); };
   }
 
   const Fx = {
@@ -1243,27 +1472,29 @@ kbd { font-family: var(--font-num); font-size: .7rem; padding: .1rem .35rem; bor
   // Fired once when an interval begins
   function cue(g) {
     switch (g.type) {
-      case 'prepare':
+      case 'prepare': {
         Fx.vibrate(60);
-        Voice.say('Get ready');
+        const first = S.tl.find(x => x.type === 'work');
+        if (first && first.ex) Voice.say(Voice.t().readyFirst, first.ex); else Voice.say(Voice.t().ready);
         break;
+      }
       case 'work':
         Sound.play('work');
         Fx.flash();
         Fx.vibrate(250);
-        Voice.say((g.last && S.tl.length > 1 ? 'Last round. ' : '') + (g.ex || 'Work'));
+        Voice.say(g.last && S.tl.length > 1 ? Voice.t().last : '', g.ex || Voice.t().work);
         break;
       case 'rest':
         Sound.play('rest');
         Fx.flash();
         Fx.vibrate([120, 80, 120]);
-        Voice.say(g.nextEx ? `Rest. Next up, ${g.nextEx}` : 'Rest');
+        if (g.nextEx) Voice.say(Voice.t().restNext, g.nextEx); else Voice.say(Voice.t().rest);
         break;
       case 'setRest':
         Sound.play('setComplete');
         Fx.flash();
         Fx.vibrate([200, 100, 200, 100, 200]);
-        Voice.say(`Set ${g.set} done. Take a break.`);
+        Voice.say(Voice.t().setDone(g.set));
         break;
     }
     announce(`${PHASE_NAME[g.type]}${g.ex ? ': ' + g.ex : ''}, ${fmt(g.dur)}`);
@@ -1274,13 +1505,12 @@ kbd { font-family: var(--font-num); font-size: .7rem; padding: .1rem .35rem; bor
   function onSecond(g, sec) {
     if (sec <= 0) return;
     const n = opts.countdown;
-    if (n && sec <= n && sec < g.dur) Sound.beep(sec === 1 ? 1500 : 1200, 0.15, 0.8);
+    if (n && sec <= n && sec < g.dur) Sound.cue(sec === 1 ? 'last' : 'tick');
     if (opts.halfway && g.type === 'work' && g.dur >= 10) {
       const half = Math.ceil(g.dur / 2);
       if (sec === half && half > n) {
-        Sound.beep(1000, 0.12, 0.7);
-        Sound.beep(1000, 0.12, 0.7, 0.18);
-        Voice.say('Halfway');
+        Sound.cue('half');
+        Voice.say(Voice.t().half);
       }
     }
   }
@@ -1327,7 +1557,7 @@ kbd { font-family: var(--font-num); font-size: .7rem; padding: .1rem .35rem; bor
     Sound.play('complete');
     Fx.flash();
     Fx.vibrate([300, 120, 300, 120, 600]);
-    Voice.say('Workout complete. Great job!');
+    Voice.say(Voice.t().done);
     announce('Workout complete');
     logWorkout();
     Wake.off();
@@ -1917,17 +2147,40 @@ kbd { font-family: var(--font-num); font-size: .7rem; padding: .1rem .35rem; bor
     $$('[data-opt]').forEach(i => { i.checked = !!opts[i.dataset.opt]; });
     $('#volume').value = opts.volume;
     $$('input[name="countdown"]').forEach(r => { r.checked = Number(r.value) === opts.countdown; });
+    $$('input[name="engine"]').forEach(r => { r.checked = r.value === opts.engine; });
+    $('#voiceLang').value = VOICE[opts.voiceLang] ? opts.voiceLang : 'auto';
+    renderDiag();
+    renderVoiceDiag();
     el.muteBtn.innerHTML = opts.sound ? ICON.volOn : ICON.volOff;
     el.muteBtn.classList.toggle('off', !opts.sound);
     el.muteBtn.setAttribute('aria-label', opts.sound ? 'Mute sounds' : 'Unmute sounds');
     el.muteBtn.setAttribute('aria-pressed', String(!opts.sound));
+  }
+  function testSound() {
+    Sound.unlock();
+    if (!opts.sound) { toast('Sound is off'); return; }
+    Sound.play('work');
+    setTimeout(() => Sound.cue('tick'), 1300);
+    setTimeout(() => Sound.cue('last'), 1800);
+    Fx.vibrate(150);
+    [300, 1000, 2300].forEach(ms => setTimeout(renderDiag, ms));
+  }
+  function renderDiag() {
+    const d = document.getElementById('audioDiag');
+    if (d) d.textContent = Sound.status();
+  }
+  function renderVoiceDiag() {
+    const d = document.getElementById('voiceDiag');
+    if (d) d.textContent = Voice.status();
   }
   function setOpt(k, v) {
     opts[k] = v;
     store.set(KEYS.options, opts);
     if (k === 'volume') Sound.setVolume(v);
     if (k === 'sound' && !v) Sound.stopAll();
-    if (k === 'voice') { if (v) Voice.say('Voice coach on'); else Voice.cancel(); }
+    if (k === 'voice') { if (v) Voice.say(Voice.t().on); else Voice.cancel(); }
+    if (k === 'voiceLang') { Voice.cache = {}; if (opts.voice) Voice.say(Voice.t().on); }
+    if (k === 'engine') { Sound.stopAll(); Sound.lastError = ''; Sound.init(); Sound.unlock(); }
     if (k === 'wake') { if (v) Wake.on(); else Wake.off(); }
     syncOptions();
   }
@@ -1981,16 +2234,16 @@ kbd { font-family: var(--font-num); font-size: .7rem; padding: .1rem .35rem; bor
     [el.optDlg, el.renameDlg].forEach(d => d.addEventListener('click', e => { if (e.target === d) d.close(); }));   // tap outside to close
     $$('[data-opt]').forEach(i => i.addEventListener('change', () => setOpt(i.dataset.opt, i.checked)));
     $('#volume').addEventListener('input', e => setOpt('volume', Number(e.target.value)));
-    $('#volume').addEventListener('change', () => Sound.beep(1200, 0.15, 0.8));
-    $$('input[name="countdown"]').forEach(r => r.addEventListener('change', () => { if (r.checked) setOpt('countdown', Number(r.value)); }));
-    $('#testSound').addEventListener('click', () => {
-      Sound.unlock();
-      if (!opts.sound) { toast('Sound is off'); return; }
-      Sound.play('work');
-      Sound.beep(1200, 0.15, 0.8, 1.3);
-      Sound.beep(1500, 0.15, 0.8, 1.8);
-      Fx.vibrate(150);
+    $('#volume').addEventListener('change', () => Sound.cue('tick'));
+    $$('input[name="engine"]').forEach(r => r.addEventListener('change', () => { if (r.checked) { setOpt('engine', r.value); testSound(); } }));
+    $('#voiceLang').addEventListener('change', e => setOpt('voiceLang', e.target.value));
+    $('#testVoice').addEventListener('click', () => {
+      const ex = exerciseList(cfg)[0];
+      Voice.speak(ex ? [Voice.t().restNext, ex] : [Voice.t().readyFirst, Voice.t().work]);
+      setTimeout(renderVoiceDiag, 400);
     });
+    $$('input[name="countdown"]').forEach(r => r.addEventListener('change', () => { if (r.checked) setOpt('countdown', Number(r.value)); }));
+    $('#testSound').addEventListener('click', testSound);
     el.muteBtn.addEventListener('click', () => { setOpt('sound', !opts.sound); toast(opts.sound ? 'Sound on' : 'Sound off'); });
     if (document.fullscreenEnabled) {
       el.fsBtn.hidden = false;
@@ -2051,7 +2304,7 @@ kbd { font-family: var(--font-num); font-size: .7rem; padding: .1rem .35rem; bor
   renderHistory();
   syncDrawer();
   bind();
-  Sound.preload();
+  Sound.init();
   kick();
 
   // Exposed for debugging in the console
@@ -2059,3 +2312,4 @@ kbd { font-family: var(--font-num); font-size: .7rem; padding: .1rem .35rem; bor
 })();
 </script>
 </body>
+</html>
