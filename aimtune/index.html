@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vector Tune</title>
+<meta name="claude:search" content="Vector Tune is a browser flick-test that measures how far your mouse flicks overshoot or undershoot in sixteen directions, then builds a static per-angle sensitivity multiplier table that evens them out. You play timed rounds of target flicks, see a polar bias map, a DPI lookup table and a uniform DPI recommendation, get a daily in-game sensitivity suggestion, verify the curve, and run training drills weighted toward your weakest directions with progress tracked per direction. It resembles an aim trainer combined with a mouse calibration utility.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f1f0ec,#121418);--panel:light-dark(#ffffff,#1b1e24);--ink:light-dark(#16181c,#eceae5);--mute:light-dark(#5b5f67,#a3a7ae);--line:light-dark(#d9d7d1,#2c3038);--over:#ff5a3c;--under:#1fb3cc;--acc:light-dark(#d93a1f,#ff6a4d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Chakra Petch",Inter,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(34px,5vw,50px)}h2{font-size:clamp(26px,3.6vw,40px)}h3{font-size:20px}
+.band{padding-block:clamp(22px,3.5vw,52px);padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{padding-bottom:12px}
+header p{color:var(--mute);max-width:66ch;margin:10px 0 0}
+.top{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
+@media(max-width:900px){.top{grid-template-columns:minmax(0,1fr)}}
+.stage{position:relative;border-radius:14px;overflow:hidden;background:#0d0f12;box-shadow:0 1px 0 var(--line)}
+canvas{display:block;width:100%;height:clamp(360px,62vh,700px);cursor:crosshair}
+.hud{position:absolute;inset:0 0 auto 0;display:flex;flex-wrap:wrap;gap:6px 18px;padding:10px 14px;color:#d8dbe0;font:600 14px/1.3 "Chakra Petch",sans-serif;pointer-events:none}
+.hud[hidden]{display:none}
+.hud b{color:#fff;font-size:17px}
+.hud .lockd{margin-left:auto;color:#8fe3f0}
+.ov{position:absolute;inset:0;display:grid;place-items:center;background:rgba(10,12,15,.72);color:#eef0f3;text-align:center;padding:24px;cursor:pointer}
+.ov[hidden]{display:none}
+.ov div{max-width:46ch}
+.ov strong{display:block;font:700 26px/1.1 "Chakra Petch",sans-serif;margin-bottom:10px}
+.ov p{margin:6px 0;color:#c6cad1}
+aside{background:var(--panel);border-radius:14px;padding:18px;display:grid;gap:12px}
+fieldset{border:0;padding:0;margin:0;display:grid;gap:12px}
+label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+input,select{font:16px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;min-height:44px;width:100%}
+input[type=range]{padding:0;border:0;background:none;accent-color:var(--acc)}
+input[type=checkbox]{width:22px;min-height:22px;accent-color:var(--acc)}
+.chk{display:flex;align-items:center;gap:10px;color:var(--ink)}
+button{font:600 16px Inter,sans-serif;min-height:44px;padding:10px 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--under);outline-offset:2px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.note{font-size:14px;color:var(--mute);margin:0}
+.res{background:var(--panel);border-top:1px solid var(--line)}
+.finding p{color:var(--mute);margin:10px 0 0;max-width:70ch}
+.tag{display:inline-block;font-size:13px;padding:2px 8px;border-radius:99px;background:var(--bg);color:var(--mute);margin-top:10px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin:22px 0}
+.kpi span{display:block;font-size:14px;color:var(--mute)}
+.kpi b{font:700 30px/1.1 "Chakra Petch",sans-serif}
+.kpi b.o{color:var(--over)}.kpi b.u{color:var(--under)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:28px;align-items:start}
+@media(max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}}
+#map{width:100%}#map svg{display:block;margin:0 auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:left;font-weight:600;color:var(--mute);font-size:13px;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:5px 8px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.arr{display:inline-block;width:1.2em;text-align:center}
+.bar{position:relative;height:10px;background:var(--bg);border-radius:5px;min-width:70px}
+.bar i{position:absolute;top:0;bottom:0;border-radius:5px}
+.bar:after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:var(--mute)}
+.o{color:var(--over)}.u{color:var(--under)}
+.cmp{display:grid;gap:16px;margin-top:14px}
+.cmp .m{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr) 80px;gap:12px;align-items:center}
+.cmp .bars{display:grid;gap:4px}
+.cmp .bars div{height:14px;border-radius:4px;font-size:12px;line-height:14px;color:#fff;padding-left:6px;white-space:nowrap}
+.cmp .chg{font:700 18px "Chakra Petch",sans-serif;text-align:right}
+@media(max-width:600px){.cmp .m{grid-template-columns:minmax(0,1fr) 70px}.cmp .m .bars{grid-column:1/-1;grid-row:2}}
+pre{background:var(--bg);border-radius:10px;padding:12px;max-height:260px;overflow:auto;font-size:13px}
+.rec{background:var(--bg);border-radius:12px;padding:16px 18px;margin:0 0 26px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 24px;align-items:center}
+.rec p{margin:4px 0 0;color:var(--mute);max-width:70ch}
+.rec .big{font:700 30px/1.1 "Chakra Petch",sans-serif;text-align:right}
+@media(max-width:600px){.rec{grid-template-columns:minmax(0,1fr)}.rec .big{text-align:left}}
+.spark{display:block}
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:22px}
+.how p{margin:6px 0 0;color:var(--mute)}
+section h3{margin-bottom:6px}
+pre,.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>Vector Tune</h1>
+<p>Flick at targets for a few minutes. Vector Tune measures how far you overshoot or undershoot in each of 16 directions, then builds one fixed sensitivity multiplier per direction to even it out. The curve is a static lookup table, not aim assist: it never changes while you play.</p>
+</div></header>
+
+<main class="band" style="padding-top:8px"><div class="wrap top">
+<div>
+<div class="stage" id="stage">
+<canvas id="arena" aria-label="Flick test arena"></canvas>
+<div class="hud" id="hud" hidden>
+<span>Round <b id="hRound">1/5</b></span><span>Time <b id="hTime">60</b></span><span>Hits <b id="hHits">0</b></span><span id="hCurve">Curve off</span><span class="lockd">Sensitivity locked</span>
+</div>
+<div class="ov" id="ov" role="button" tabindex="0"><div>
+<strong id="ovT">Ready when you are</strong>
+<p id="ovP">Fill in your profile, then press Start diagnostic. Each round you flick to targets that appear in every direction and click them.</p>
+<button id="ovCancel" hidden style="margin-top:14px;background:transparent;color:#eef0f3;border-color:rgba(255,255,255,.4)">Cancel session</button>
+</div></div>
+</div>
+<p class="note" id="lockNote" style="margin-top:8px">Your mouse is locked to the arena during a round. Press Esc to pause, then Cancel session to stop without saving.</p>
+</div>
+
+<aside>
+<h3>Profile</h3>
+<fieldset id="fs">
+<div class="row2">
+<label>Main game<select id="game"><option>Valorant</option><option>Counter-Strike 2</option><option>Apex Legends</option><option>Overwatch 2</option><option>Fortnite</option><option>Other</option></select></label>
+<label>In-game sens<input id="sens" type="number" min="0.01" max="100" step="0.01"></label>
+</div>
+<div class="row2">
+<label>Mouse DPI to tune<input id="dpi" type="number" min="100" max="42000" step="50"></label>
+<label>cm per 360°<input id="cm" type="number" min="5" max="200" step="0.1"></label>
+</div>
+<div class="row2">
+<label>Grip<select id="grip"><option value="palm">Palm</option><option value="claw">Claw</option><option value="fingertip">Fingertip</option></select></label>
+<label>Flick habit<select id="habit"><option value="over">Overshoot</option><option value="under">Undershoot</option><option value="unsure">Not sure</option></select></label>
+</div>
+<label>Session<select id="mode"><option value="standard">Standard: 5 rounds × 1 min</option><option value="fresh">New sensitivity: 10 rounds × 1 min</option><option value="quick">Quick check: 3 rounds × 30 s</option></select></label>
+<label class="chk"><input id="match" type="checkbox"> Match arena speed to my in-game sens</label>
+<label id="fovL">In-game FOV<input id="fov" type="number" min="50" max="150" step="1"></label>
+<label id="speedL"><span id="speedN">Cursor speed in arena</span> <span id="speedV"></span><input id="speed" type="range" min="0.1" max="3" step="0.05"></label>
+<p class="note" id="speedInfo"></p>
+<button id="btnMeasure" hidden>Measure my mouse with a ruler</button>
+<label>Correction strength <span id="strV"></span><input id="strength" type="range" min="0" max="100" step="5"></label>
+<label class="chk"><input id="keep" type="checkbox"> Keep my overall sensitivity, fix only the direction bias</label>
+</fieldset>
+<div class="btns">
+<button class="pri" id="btnBase">Start diagnostic</button>
+<button id="btnVerify">Run verification</button>
+<button id="btnTrain">Train weak directions</button>
+<button id="btnDaily">Daily sens check</button>
+<button id="btnCancel" hidden>Cancel session</button>
+</div>
+<p class="note" id="status"></p>
+</aside>
+</div></main>
+
+<section class="band res" id="results"><div class="wrap">
+<div class="finding">
+<h2 id="fTitle">Your flick map</h2>
+<p id="fSub"></p>
+<span class="tag" id="sampleTag">Sample data. Run your own diagnostic to replace it.</span>
+</div>
+<div class="kpis" id="kpis"></div>
+<div class="rec" id="rec"></div>
+<h3>Daily sensitivity</h3>
+<p class="note">Your hand isn't the same every day. Run the one-minute daily check before you play: it measures how your flicks land today at your current in-game sens and suggests a small tweak. Changes are capped at ±5% a day so one off session can't drag you far.</p>
+<div class="rec" id="daily" style="margin-top:12px"></div>
+<div id="dHist" class="cmp" style="margin-bottom:26px"></div>
+<div class="grid2">
+<div>
+<h3>Directional bias map</h3>
+<p class="note">Each dot is one flick, placed by direction and by where it first stopped. The ring marks a perfect landing; red wedges land long, blue wedges land short.</p>
+<div id="map"></div>
+</div>
+<div>
+<h3>Per-direction lookup table</h3>
+<p class="note">0° is a flick to the right and angles turn counter-clockwise. Between rows the multiplier is blended smoothly.</p>
+<div class="scroll"><table class="stack" id="lut"><thead><tr><th>Direction</th><th>Flicks</th><th>Landing</th><th>Multiplier</th><th>Effective DPI</th></tr></thead><tbody></tbody></table></div>
+</div>
+</div>
+
+<h3 style="margin-top:34px">Before and after</h3>
+<div id="cmp" class="cmp"></div>
+
+<h3 style="margin-top:34px">Training progress</h3>
+<p class="note">Training rounds run at your normal, uniform sensitivity with no curve, so they are fine to use alongside any game. Targets appear more often in the directions where you miss most. Each line tracks how far your first flick lands from the target in that direction, session by session; closer to zero is better.</p>
+<p id="trSum" style="margin:10px 0 0"></p>
+<div class="scroll"><table class="stack" id="trT"><thead><tr><th>Direction</th><th>Baseline</th><th>Latest</th><th>Trend</th><th>Change</th></tr></thead><tbody></tbody></table></div>
+
+<h3 style="margin-top:34px">Export the curve</h3>
+<p class="note">A browser cannot write to mouse firmware, so the curve is applied inside this page during verification. To use it with any mouse across your whole system, save the JSON as curve.json and run it with the Vector Tune bridge app on Windows or Linux.</p>
+<div class="btns" style="margin:10px 0"><button id="cpJson">Copy JSON</button><button id="cpCsv">Copy CSV</button><button id="btnClear">Clear my data</button></div>
+<pre id="json"></pre>
+</div></section>
+
+<section class="band"><div class="wrap how">
+<div><h3>Why directions differ</h3><p>Your wrist, forearm and shoulder move with different speed and friction along different angles, so one uniform DPI makes some flicks land long and others short.</p></div>
+<div><h3>How the test reads you</h3><p>For every flick it finds the end of your first fast movement, before any correction, and compares that point with the target distance. Thousands of samples are grouped into 16 directions and smoothed.</p></div>
+<div><h3>What the curve does</h3><p>Directions where you land long get a slightly lower multiplier, directions where you land short a slightly higher one, capped at ±20%. Strength controls how much of the measured bias is corrected.</p></div>
+<div><h3>When to re-run</h3><p>A new mousepad, new skates or a change of grip changes the friction the curve compensates for, so run the diagnostic again. Players with years of uniform-DPI muscle memory may need a few sessions to adapt.</p></div>
+</div></section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const B=16,STEP=22.5,KEY='vtune.v1';
+const MODES={standard:{rounds:5,len:60},fresh:{rounds:10,len:60},quick:{rounds:3,len:30}};
+const GAMES={'Valorant':{yaw:0.07,fov:103,basis:'h',fixed:1},'Counter-Strike 2':{yaw:0.022,fov:90,basis:'4:3',fixed:1},'Apex Legends':{yaw:0.022,fov:110,basis:'4:3'},'Overwatch 2':{yaw:0.0066,fov:103,basis:'h'}};
+const YAW=Object.fromEntries(Object.entries(GAMES).map(([k,v])=>[k,v.yaw]));
+// horizontal FOV on this screen; Apex and CS2 FOV values are 4:3-based
+function hfov(p){const g=GAMES[p.game];if(!g)return 0;const f=(+p.fov||g.fov)*Math.PI/180;if(g.basis==='h')return f;const asp=(screen.width&&screen.height)?screen.width/screen.height:16/9;return 2*Math.atan(Math.tan(f/2)*asp/(4/3))}
+// CSS px per degree of view rotation at the centre of a full-screen game
+const pxPerDeg=p=>{const h=hfov(p);return h?(screen.width||1920)/2/Math.tan(h/2)*Math.PI/180:0};
+const DIRS=['right','up-right','up','up-left','left','down-left','down','down-right'];
+const dirName=a=>DIRS[Math.round(a/45)%8];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const median=a=>{if(!a.length)return NaN;const s=[...a].sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2};
+const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:NaN;
+const binOf=a=>Math.round(a/STEP)%B;
+const pct=v=>(v>=0?'+':'−')+Math.abs(v*100).toFixed(1)+'%';
+
+function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function sample(bias,seed){
+  const R=rng(seed),out=[];
+  for(let i=0;i<380;i++){
+    const a=R()*360,rad=a*Math.PI/180;
+    const tr=1+bias*(0.075*Math.cos(rad-Math.PI/4)+0.035*Math.cos(2*(rad-1.75))+0.03);
+    const r=tr+(R()+R()+R()-1.5)*0.14,d=180+R()*260,err=Math.abs(r-1);
+    const c=150+err*1400+R()*120,h=R()>0.05+err*0.4;
+    out.push({a:+a.toFixed(1),d:Math.round(d),r:+r.toFixed(3),p:+((R()-0.5)*0.12).toFixed(3),t:h?Math.round(380+d*0.35+c):null,c:h?Math.round(c):null,h,m:0});
+  }
+  return out;
+}
+function binSummary(trials){
+  const l=Array.from({length:B},()=>[]);for(const t of trials)if(t.r>0.3&&t.r<2)l[binOf(t.a)].push(t.r);
+  return l.map(x=>x.length>=3?+(median(x)-1).toFixed(4):null);
+}
+const stamp=()=>new Date().toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+const sampleTrain=()=>[0.85,0.7,0.6,0.5].map((b,i)=>({at:`Dec ${12+i*2}`,n:150,bins:binSummary(sample(b,21+i))}));
+const sampleDaily=()=>[[1.2,1.031],[1.18,1.024],[1.16,0.985],[1.17,1.012]].map(([sens,g],i)=>({at:`Dec ${15+i}`,sens,g}));
+const defaults=()=>({profile:{v:2,game:'Apex Legends',sens:1.17,fov:110,match:false,cm:44.4,dpi:800,grip:'claw',habit:'unsure',mode:'standard',speed:1,strength:60,keep:true},base:sample(1,7),verify:sample(0.35,11),train:sampleTrain(),daily:sampleDaily(),dailySample:true,sample:true});
+let S=defaults(),prev=null;
+
+function lut(trials,strength,keep){
+  const lists=Array.from({length:B},()=>[]),all=[];
+  for(const t of trials)if(t.r>0.3&&t.r<2){lists[binOf(t.a)].push(t.r);all.push(t.r)}
+  const g=all.length?median(all):1,n=lists.map(l=>l.length),med=lists.map(l=>l.length?median(l):g),K=6;
+  const s=med.map((_,b)=>{let num=0,den=0;for(const[k,w]of[[-1,.25],[0,.5],[1,.25]]){const j=(b+k+B)%B;num+=w*n[j]*med[j];den+=w*n[j]}const sm=den?num/den:g;return(den*sm+K*g)/(den+K)});
+  const ref=keep?g:1,st=strength/100;
+  let m=s.map(v=>Math.pow(v/ref,-st));
+  if(keep){const gm=Math.exp(mean(m.map(Math.log)));m=m.map(v=>v/gm)}
+  m=m.map(v=>clamp(v,0.8,1.2));
+  return{m,s,n,g,ref,total:all.length};
+}
+const mult=(L,a)=>{const p=(((a%360)+360)%360)/STEP,i=Math.floor(p),f=p-i;return L.m[i%B]*(1-f)+L.m[(i+1)%B]*f};
+function stats(trials,ref){
+  const hits=trials.filter(t=>t.h),L=lut(trials,0,true);
+  const rel=L.s.map(v=>v/L.g-1);
+  return{time:median(hits.map(t=>t.t)),corr:median(hits.map(t=>t.c).filter(v=>v!=null)),err:mean(trials.map(t=>Math.abs(t.r-1)))*100,spread:Math.sqrt(mean(rel.map(v=>v*v)))*100};
+}
+
+/* ---------- arena ---------- */
+const cv=$('arena'),ctx=cv.getContext('2d');
+let W=0,H=0,cur={x:0,y:0},run=null,lastRaw=0;
+function size(){const r=cv.getBoundingClientRect();W=r.width;H=r.height;const d=devicePixelRatio||1;cv.width=Math.round(W*d);cv.height=Math.round(H*d);ctx.setTransform(d,0,0,d,0,0);if(!run){cur.x=W/2;cur.y=H/2}}
+const roArena=new ResizeObserver(size);roArena.observe(cv);
+
+function showOv(t,p){$('ovT').textContent=t;$('ovP').textContent=p;$('ovCancel').hidden=!run||run.state==='done';$('ov').hidden=false}
+function setBusy(b){$('btnCancel').hidden=!b;$('fs').disabled=b;$('btnBase').disabled=b;$('btnVerify').disabled=b||S.sample||!S.base.length;$('btnTrain').disabled=b||S.sample||!S.base.length;$('btnDaily').disabled=b}
+
+function arenaSpeed(){const p=S.profile,y=YAW[p.game];return p.match&&y?p.sens*y*pxPerDeg(p)*(p.cpi?p.dpi/p.cpi:1)*p.speed:p.speed}
+function trainWeights(){
+  const L=lut(S.base,0,false);
+  return L.s.map(v=>0.15+Math.abs(v-1)*12);
+}
+function startMeasure(){
+  run={kind:'measure',state:'ready',mx:0,my:0,trials:[],rem:0,tr:null,round:0,rounds:1,tEnd:Infinity,hits:0,L:null,W:null,noLock:false};
+  cur.x=W*0.15;cur.y=H/2;setBusy(true);
+  showOv('Measure your mouse','Put a ruler beside your mouse. Click here, then move the mouse exactly 10 cm to the right in a straight line and click once. Esc cancels.');
+  $('stage').scrollIntoView({block:'center',behavior:'smooth'});
+}
+function finishMeasure(){
+  const d=Math.hypot(run.mx,run.my),p=S.profile;
+  run={state:'done'};document.exitPointerLock?.();
+  if(d<40){run=null;setBusy(false);showOv('Too short','Hardly any movement was recorded. Click Measure again and move the full 10 cm.');return}
+  p.cpi=Math.round(d/10*2.54);run=null;save();renderAll();
+  showOv(`Your browser sees ${p.cpi} counts per inch`,Math.abs(p.cpi/p.dpi-1)>0.1?`You set ${p.dpi} DPI, so the browser reads your mouse about ${(p.cpi/p.dpi).toFixed(2)}× differently. The matched arena speed now corrects for that. Click to close.`:`That matches your ${p.dpi} DPI, so the matched speed is physically right. Use Fine-tune if it still feels different from the game. Click to close.`);
+  run={state:'done'};setBusy(false);
+}
+function startSession(kind){
+  const md=kind==='train'?{rounds:2,len:60}:kind==='daily'?{rounds:1,len:60}:MODES[S.profile.mode],p=S.profile;
+  run={kind,round:0,rounds:md.rounds,len:md.len*1000,trials:[],state:'ready',rem:0,tr:null,hits:0,shots:0,noLock:false,lastA:0,tEnd:0,W:kind==='train'?trainWeights():null,
+       L:kind==='verify'?lut(S.base,p.strength,p.keep):null};
+  cur.x=W/2;cur.y=H/2;setBusy(true);
+  $('hud').hidden=false;$('hCurve').textContent=kind==='daily'?`Daily check at ${p.sens} sens`:kind==='train'?'Training, curve off':run.L?'Curve on':'Curve off';
+  showOv(`Round 1 of ${run.rounds}`,`${kind==='verify'?'Verification with your curve applied. ':kind==='train'?'Training: 2 rounds at your normal sensitivity, with more targets in your weakest directions. ':kind==='daily'?`Daily check: one minute at ${p.sens} in-game sens, no curve. `:''}If the Vector Tune bridge is running, turn it off first so the curve is not applied twice. Click here to lock your mouse and begin. Flick to each target and click it. Your sensitivity stays fixed for the whole test. Esc pauses.`);
+  $('stage').scrollIntoView({block:'center',behavior:'smooth'});
+}
+async function lock(){
+  if(document.pointerLockElement===cv)return true;
+  try{await cv.requestPointerLock({unadjustedMovement:true});return true}catch(e){}
+  try{await cv.requestPointerLock();return true}catch(e){return false}
+}
+async function ovClick(){
+  if(!run||run.state==='live')return;
+  if(run.state==='done'){$('ov').hidden=true;$('hud').hidden=true;run=null;return}
+  const ok=await lock();
+  run.noLock=!ok;
+  $('lockNote').textContent=ok?'Your mouse is locked to the arena during a round. Press Esc to pause.':'Pointer lock is not available here, so the cursor can stop at your screen edge. Open the page in its own browser tab for the best results. Press Esc to pause.';
+  beginRound();
+}
+function cancel(){
+  if(!run)return;
+  run=null;document.exitPointerLock?.();
+  $('ov').hidden=true;$('hud').hidden=true;cur.x=W/2;cur.y=H/2;setBusy(false);
+  showOv('Session cancelled','Nothing from that session was saved. Pick a test on the right to start again.');
+  $('status').textContent='Session cancelled. Nothing was saved.';
+}
+function beginRound(){
+  const now=performance.now();
+  if(run.rem>0){run.tEnd=now+run.rem;run.rem=0}else{run.round++;run.tEnd=now+run.len}
+  run.state='live';$('ov').hidden=true;
+  if(!run.tr&&run.kind!=='measure')spawn(now);
+}
+function pause(){
+  if(!run||run.state!=='live')return;
+  if(run.kind==='measure')return cancel();
+  run.rem=Math.max(0,run.tEnd-performance.now());run.state='paused';run.tr=null;
+  showOv('Paused',`Click to resume round ${run.round} of ${run.rounds}.`);
+}
+function endRound(){
+  run.tr=null;run.rem=0;
+  if(run.round>=run.rounds)return finish();
+  run.state='between';document.exitPointerLock?.();
+  showOv(`Round ${run.round} done: ${run.hits} hits so far`,`Click for round ${run.round+1} of ${run.rounds}.`);
+}
+function finish(){
+  document.exitPointerLock?.();
+  const n=run.trials.length;run.state='done';
+  if(n<20){showOv('Not enough flicks','Fewer than 20 flicks were recorded, so nothing was saved. Click to close and try again.');setBusy(false);return}
+  prev=JSON.parse(JSON.stringify(S));
+  if(run.kind==='base'){if(S.sample)S.train=[];S.base=run.trials;S.verify=[];S.sample=false}else if(run.kind==='daily'){if(S.dailySample){S.daily=[];S.dailySample=false}const g=median(run.trials.map(t=>t.r).filter(r=>r>0.3&&r<2));S.daily.push({at:stamp(),sens:S.profile.sens,g:+g.toFixed(4)})}
+  else if(run.kind==='train')S.train.push({at:stamp(),n,bins:binSummary(run.trials)});else S.verify=run.trials;
+  save();renderAll();setBusy(false);
+  showOv(run.kind==='base'?'Calibration built':run.kind==='daily'?'Daily check saved':run.kind==='train'?'Training session saved':'Verification done',`${n} flicks analysed. Your results are below. Click to close.`);
+  $('status').textContent=run.kind==='base'?'Curve built from your diagnostic. Run verification to test it, or train your weak directions.':run.kind==='daily'?'Daily check saved. Your suggested sens for today is below.':run.kind==='train'?'Training session saved. See your progress for each direction below.':'Verification saved. See before and after below.';
+}
+function spawn(now){
+  const counts=new Array(B).fill(0);for(const t of run.trials)counts[binOf(t.a)]++;
+  let order;
+  if(run.W){const w=[...run.W],o=[];for(let k=0;k<B;k++){let r=Math.random()*w.reduce((x,y)=>x+y,0),i=0;while(i<B-1&&(r-=w[i])>0)i++;o.push(i);w[i]=0}order=o}
+  else order=[...Array(B).keys()].sort((a,b)=>counts[a]-counts[b]||Math.random()-.5);
+  const mn=Math.min(W,H),R=Math.max(14,mn*0.028);
+  for(const b of order)for(let k=0;k<6;k++){
+    const a=b*STEP+(Math.random()-.5)*STEP,rad=a*Math.PI/180;
+    const D=Math.max(110,mn*(0.22+Math.random()*0.28)*(1-k*0.12));
+    const tx=cur.x+Math.cos(rad)*D,ty=cur.y-Math.sin(rad)*D,mg=R+0.3*D;
+    if(tx>mg&&tx<W-mg&&ty>mg&&ty<H-mg){run.tr={a:(a+360)%360,tx,ty,R,t0:now,x0:cur.x,y0:cur.y,s:[[now,cur.x,cur.y]],miss:0};return}
+  }
+  const tx=W/2,ty=H/2,a=(Math.atan2(-(ty-cur.y),tx-cur.x)*180/Math.PI+360)%360;
+  run.tr={a,tx,ty,R,t0:now,x0:cur.x,y0:cur.y,s:[[now,cur.x,cur.y]],miss:0};
+}
+function analyze(tr){
+  const s=tr.s,D=Math.hypot(tr.tx-tr.x0,tr.ty-tr.y0);
+  if(s.length<4||D<60)return null;
+  const ux=(tr.tx-tr.x0)/D,uy=(tr.ty-tr.y0)/D,v=s.map((p,i)=>{let j=i;while(j>0&&p[0]-s[j][0]<12)j--;const dt=p[0]-s[j][0];return dt>0?Math.hypot(p[1]-s[j][1],p[2]-s[j][2])/dt:0});
+  let pk=0;v.forEach((x,i)=>{if(x>v[pk])pk=i});
+  if(v[pk]<0.3)return null;
+  let e=s.length-1;
+  for(let i=pk+1;i<s.length;i++){
+    if(s[i][0]-s[i-1][0]>40){e=i-1;break}
+    const pv=(s[i][1]-s[i-1][1])*ux+(s[i][2]-s[i-1][2])*uy;
+    if(pv<0){e=i-1;break}
+    if(v[i]<0.12*v[pk]){e=i;break}
+  }
+  const ex=s[e][1]-tr.x0,ey=s[e][2]-tr.y0;
+  return{a:+tr.a.toFixed(1),d:Math.round(D),r:+((ex*ux+ey*uy)/D).toFixed(3),p:+((ux*ey-uy*ex)/D).toFixed(3),pe:s[e][0]};
+}
+function endTrial(hit,t){
+  const tr=run.tr,o=analyze(tr);
+  if(o){o.h=hit;o.t=hit?Math.round(t-tr.t0):null;o.c=hit?Math.max(0,Math.round(t-o.pe)):null;o.m=tr.miss;delete o.pe;run.trials.push(o)}
+  if(hit)run.hits++;
+  spawn(performance.now());
+}
+function move(e){
+  if(!run||run.state!=='live')return;
+  let dx=e.movementX||0,dy=e.movementY||0;if(!dx&&!dy)return;
+  if(run.kind==='measure'){run.mx+=dx;run.my+=dy;cur.x=clamp(cur.x+dx*0.25,0,W);cur.y=clamp(cur.y+dy*0.25,0,H);return}
+  if(run.L){if(Math.hypot(dx,dy)>=1.5)run.lastA=(Math.atan2(-dy,dx)*180/Math.PI+360)%360;const k=mult(run.L,run.lastA);dx*=k;dy*=k}
+  const sp=arenaSpeed();
+  cur.x=clamp(cur.x+dx*sp,0,W);cur.y=clamp(cur.y+dy*sp,0,H);
+  if(run.tr)run.tr.s.push([e.timeStamp||performance.now(),cur.x,cur.y]);
+}
+document.addEventListener('pointerrawupdate',e=>{lastRaw=performance.now();move(e)});
+document.addEventListener('pointermove',e=>{if(performance.now()-lastRaw>100)move(e)});
+document.addEventListener('mousedown',e=>{
+  if(!run||run.state!=='live'||e.button!==0)return;
+  if(run.noLock&&e.target!==cv)return;
+  if(run.kind==='measure')return finishMeasure();
+  const tr=run.tr;if(!tr)return;run.shots++;
+  if(Math.hypot(cur.x-tr.tx,cur.y-tr.ty)<=tr.R)endTrial(true,e.timeStamp||performance.now());else tr.miss++;
+});
+document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement!==cv&&run&&run.state==='live'&&!run.noLock)pause()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')pause()});
+$('ov').addEventListener('click',ovClick);
+for(const id of['ovCancel','btnCancel'])$(id).addEventListener('click',e=>{e.stopPropagation();cancel()});
+$('ov').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();ovClick()}});
+
+function frame(now){
+  requestAnimationFrame(frame);
+  if(!W)return;
+  if(run&&run.state==='live'){
+    if(run.tr&&now-run.tr.t0>3000)endTrial(false,now);
+    if(now>=run.tEnd)endRound();
+    $('hRound').textContent=`${run.round}/${run.rounds}`;
+    $('hTime').textContent=Math.max(0,Math.ceil((run.tEnd-now)/1000));
+    $('hHits').textContent=run.hits;
+  }
+  ctx.fillStyle='#0d0f12';ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle='rgba(255,255,255,0.05)';ctx.lineWidth=1;ctx.beginPath();
+  for(let x=(W/2)%48;x<W;x+=48){ctx.moveTo(x,0);ctx.lineTo(x,H)}
+  for(let y=(H/2)%48;y<H;y+=48){ctx.moveTo(0,y);ctx.lineTo(W,y)}
+  ctx.stroke();
+  const tr=run&&run.state==='live'?run.tr:null;
+  if(tr){
+    ctx.strokeStyle='rgba(31,179,204,0.35)';ctx.lineWidth=2;ctx.beginPath();
+    tr.s.forEach((p,i)=>i?ctx.lineTo(p[1],p[2]):ctx.moveTo(p[1],p[2]));ctx.stroke();
+    ctx.fillStyle='rgba(255,90,60,0.18)';ctx.beginPath();ctx.arc(tr.tx,tr.ty,tr.R*1.6,0,7);ctx.fill();
+    ctx.fillStyle='#ff5a3c';ctx.beginPath();ctx.arc(tr.tx,tr.ty,tr.R,0,7);ctx.fill();
+    ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(tr.tx,tr.ty,tr.R*0.38,0,7);ctx.fill();
+  }else if(!run){
+    const R=Math.min(W,H)*0.33;ctx.strokeStyle='rgba(255,255,255,0.08)';ctx.lineWidth=1;
+    for(let k=0;k<16;k++){const a=k*STEP*Math.PI/180;ctx.beginPath();ctx.moveTo(W/2,H/2);ctx.lineTo(W/2+Math.cos(a)*R,H/2-Math.sin(a)*R);ctx.stroke()}
+    ctx.beginPath();ctx.arc(W/2,H/2,R,0,7);ctx.stroke();
+  }
+  ctx.strokeStyle='#8fe3f0';ctx.lineWidth=2;ctx.beginPath();
+  ctx.moveTo(cur.x-10,cur.y);ctx.lineTo(cur.x-3,cur.y);ctx.moveTo(cur.x+3,cur.y);ctx.lineTo(cur.x+10,cur.y);
+  ctx.moveTo(cur.x,cur.y-10);ctx.lineTo(cur.x,cur.y-3);ctx.moveTo(cur.x,cur.y+3);ctx.lineTo(cur.x,cur.y+10);ctx.stroke();
+}
+requestAnimationFrame(frame);
+
+/* ---------- results ---------- */
+let curL=null;
+function renderAll(){
+  const p=S.profile,L=lut(S.base,p.strength,p.keep);curL=L;
+  const y=YAW[p.game],on=!!(p.match&&y);$('match').disabled=!y;$('cm').readOnly=!!y;
+  $('fovL').hidden=!on;$('btnMeasure').hidden=!on;$('fov').readOnly=!!GAMES[p.game]?.fixed;$('speedN').textContent=on?'Fine-tune':'Cursor speed in arena';
+  const sp=arenaSpeed(),pcm=p.dpi/2.54*sp;
+  $('speedInfo').textContent=`1 cm of mouse movement moves the arena cursor ${Math.round(pcm)} px.`+(on?` That matches ${p.game} at ${p.sens} sens and FOV ${p.fov} (${(hfov(p)*180/Math.PI).toFixed(0)}° wide on this screen), measured at the screen centre.`+(p.cpi?` Your browser reads your mouse at ${p.cpi} counts per inch${Math.abs(p.cpi/p.dpi-1)>0.1?`, not ${p.dpi}, so the arena corrects for that`:''}.`:' If it feels off, measure your mouse with a ruler below.'):'');
+  $('sampleTag').hidden=!S.sample;
+  $('speedV').textContent='×'+(+p.speed).toFixed(2);$('strV').textContent=p.strength+'%';
+  renderFinding(L);renderMap(L);renderTable(L);renderCmp(L);renderRec(L);renderDaily();renderTrain();renderExport(L);
+  setBusy(!!run);
+}
+function renderFinding(L){
+  const rel=L.s.map(v=>v/L.ref-1);let hi=0,lo=0;rel.forEach((v,i)=>{if(v>rel[hi])hi=i;if(v<rel[lo])lo=i});
+  let t,sub='';
+  if(L.total<30)t='Not enough flicks yet';
+  else if(Math.max(rel[hi],-rel[lo])<0.03)t='Your flicks land evenly in every direction';
+  else if(rel[hi]>=-rel[lo])t=`You overshoot ${dirName(hi*STEP)} flicks by ${(rel[hi]*100).toFixed(0)}%`;
+  else t=`You undershoot ${dirName(lo*STEP)} flicks by ${(-rel[lo]*100).toFixed(0)}%`;
+  if(L.total>=30){
+    const parts=[];
+    if(rel[lo]<-0.02&&rel[hi]>=-rel[lo])parts.push(`Your shortest direction is ${dirName(lo*STEP)} (${lo*STEP}°) at ${pct(rel[lo])}.`);
+    if(rel[hi]>0.02&&rel[hi]<-rel[lo])parts.push(`Your longest direction is ${dirName(hi*STEP)} (${hi*STEP}°) at ${pct(rel[hi])}.`);
+    const g=L.g-1,said=S.profile.habit;
+    parts.push(`Across all directions your first flick lands ${Math.abs(g)<0.01?'on target':pct(g)+(g>0?' long':' short')}.`);
+    if(said!=='unsure'){const agree=(said==='over')===(g>0);parts.push(agree?`That matches what you told us about your habit.`:`You said you tend to ${said}shoot, but the data says the opposite.`)}
+    sub=parts.join(' ');
+  }
+  $('fTitle').textContent=t;$('fSub').textContent=sub;
+  const mi=L.m.indexOf(Math.min(...L.m)),ma=L.m.indexOf(Math.max(...L.m)),dpi=S.profile.dpi;
+  const k=[
+    ['Flicks analysed',L.total,''],
+    ['Overall landing',pct(L.g-1),L.g>1?'o':'u'],
+    [`Lowest DPI, ${mi*STEP}°`,Math.round(dpi*L.m[mi]),'o'],
+    [`Highest DPI, ${ma*STEP}°`,Math.round(dpi*L.m[ma]),'u']
+  ];
+  $('kpis').innerHTML=k.map(([l,v,c])=>`<div class="kpi"><span>${l}</span><b class="${c}">${v}</b></div>`).join('');
+}
+function renderMap(L){
+  const box=$('map'),w=box.clientWidth||400,sz=Math.min(w,520),c=sz/2,Rm=c-46;
+  const rad=r=>Rm*(0.2+0.8*clamp((r-0.7)/0.6,0,1));
+  const P=(a,r)=>{const t=a*Math.PI/180;return[(c+Math.cos(t)*r).toFixed(1),(c-Math.sin(t)*r).toFixed(1)]};
+  let h=`<svg width="${sz}" height="${sz}" viewBox="0 0 ${sz} ${sz}" role="img" aria-label="Polar map of flick landing by direction">`;
+  L.s.forEach((v,b)=>{
+    const rel=v/L.ref,rr=rad(rel),a1=b*STEP-STEP/2,a2=b*STEP+STEP/2,[x1,y1]=P(a1,rr),[x2,y2]=P(a2,rr);
+    h+=`<path d="M${c} ${c}L${x1} ${y1}A${rr.toFixed(1)} ${rr.toFixed(1)} 0 0 0 ${x2} ${y2}Z" fill="var(${rel>1?'--over':'--under'})" fill-opacity="${(0.18+Math.min(0.6,Math.abs(rel-1)*6)).toFixed(2)}"/>`;
+  });
+  [[0.85,'−15%'],[1,'on target'],[1.15,'+15%']].forEach(([r,l])=>{
+    h+=`<circle cx="${c}" cy="${c}" r="${rad(r).toFixed(1)}" fill="none" stroke="var(--ink)" stroke-opacity="${r===1?0.7:0.25}" stroke-dasharray="${r===1?'':'3 4'}"/>`;
+    const[x,y]=P(90,rad(r));h+=`<text x="${x}" y="${y}" font-size="12" fill="var(--mute)" dx="5" dy="-3" paint-order="stroke" stroke="var(--panel)" stroke-width="3">${l}</text>`;
+  });
+  for(const t of S.base){const[x,y]=P(t.a,rad(t.r/L.ref));h+=`<circle cx="${x}" cy="${y}" r="1.8" fill="var(--ink)" fill-opacity="0.3"/>`}
+  h+=`<polygon points="${L.s.map((v,b)=>P(b*STEP,rad(v/L.ref)).join(',')).join(' ')}" fill="none" stroke="var(--ink)" stroke-width="2"/>`;
+  [[0,'right','start',6,4],[90,'up','middle',0,-6],[180,'left','end',-6,4],[270,'down','middle',0,16]].forEach(([a,l,an,dx,dy])=>{const[x,y]=P(a,Rm+8);h+=`<text x="${+x+dx}" y="${+y+dy}" text-anchor="${an}" font-size="13" fill="var(--mute)">${l}</text>`});
+  box.innerHTML=h+'</svg>';
+}
+const roMap=new ResizeObserver(()=>{if(curL)renderMap(curL)});roMap.observe($('map'));
+function renderTable(L){
+  const dpi=S.profile.dpi;
+  $('lut').tBodies[0].innerHTML=L.m.map((m,b)=>{
+    const rel=L.s[b]/L.ref-1,w=Math.min(50,Math.abs(m-1)/0.2*50);
+    const bar=`<div class="bar"><i style="${m<1?`right:50%;width:${w}%;background:var(--over)`:`left:50%;width:${w}%;background:var(--under)`}"></i></div>`;
+    return`<tr><td><span class="arr" style="transform:rotate(${-b*STEP}deg)">→</span> ${b*STEP}° ${dirName(b*STEP)}</td><td>${L.n[b]}</td><td class="${rel>0?'o':'u'}">${pct(rel)} ${rel>0?'long':'short'}</td><td><div style="display:flex;gap:8px;align-items:center">×${m.toFixed(3)}${bar}</div></td><td>${Math.round(dpi*m)}</td></tr>`;
+  }).join('');
+}
+function renderCmp(L){
+  const el=$('cmp');
+  if(!S.verify.length){el.innerHTML=`<p class="note">Run the verification rounds with your curve applied to see how your time to target and landing accuracy change.</p>`;return}
+  const a=stats(S.base),b=stats(S.verify);
+  const rows=[['Median time to target','time',' ms',0],['Correction time after first flick','corr',' ms',0],['Average landing error','err','%',1],['Direction-to-direction spread','spread','%',1]];
+  el.innerHTML=(S.sample?'<p class="note">Sample comparison.</p>':'')+rows.map(([l,k,u,d])=>{
+    const x=a[k],y=b[k],mx=Math.max(x,y)||1,ch=(y-x)/x;
+    return`<div class="m"><span>${l}</span><div class="bars"><div style="width:${(x/mx*100).toFixed(1)}%;background:#7a7f88">Before ${x.toFixed(d)}${u}</div><div style="width:${(y/mx*100).toFixed(1)}%;background:var(--under)">After ${y.toFixed(d)}${u}</div></div><span class="chg ${ch<0?'u':'o'}">${isFinite(ch)?pct(ch):''}</span></div>`;
+  }).join('');
+}
+function renderRec(L){
+  const p=S.profile,g=L.g,f=Math.pow(g,-p.strength/100),dpi=Math.round(p.dpi*f/10)*10,cm=(p.cm/f).toFixed(1),el=$('rec');
+  if(L.total<30){el.innerHTML='<div><h3>One uniform setting</h3><p>Run the diagnostic to get a recommendation.</p></div>';return}
+  if(Math.abs(g-1)<0.02||dpi===p.dpi){el.innerHTML=`<div><h3>One uniform setting: keep what you have</h3><p>Overall your first flicks land within ${Math.max(2,Math.abs(g-1)*100).toFixed(0)}% of the target, so ${p.dpi} DPI and ${p.cm} cm/360° already suit you. Use training to work on the direction-to-direction differences.</p></div><div class="big">${p.dpi} DPI</div>`;return}
+  el.innerHTML=`<div><h3>One uniform setting: ${g>1?'lower':'raise'} your sensitivity slightly</h3><p>Overall your first flicks land ${pct(g-1)} ${g>1?'long':'short'}. Changing ${p.dpi} DPI to <strong>${dpi} DPI</strong>, or keeping your DPI and changing your in-game sens from ${p.sens} to <strong>${(p.sens*f).toFixed(2)}</strong> (×${f.toFixed(3)}, ${p.cm} → ${cm} cm/360°), evens that out at ${p.strength}% strength. This is a normal mouse or game setting, so it is safe with any anti-cheat. It can't fix differences between directions; training works on those.</p></div><div class="big ${g>1?'o':'u'}">${dpi} DPI</div>`;
+}
+function suggest(sens,g){const f=clamp(Math.pow(g,-S.profile.strength/100),0.95,1.05);return Math.abs(g-1)<0.015?sens:Math.round(sens*f*100)/100}
+function renderDaily(){
+  const d=S.daily||[],el=$('daily'),p=S.profile;
+  if(!d.length){el.innerHTML=`<div><h3>No check yet today</h3><p>You're on ${p.sens} in-game sens at ${p.dpi} DPI. Press Daily sens check to get today's suggestion.</p></div><div class="big">${p.sens}</div>`;$('dHist').innerHTML='';return}
+  const last=d[d.length-1],sg=suggest(last.sens,last.g),same=sg===last.sens;
+  el.innerHTML=`<div><h3>${S.dailySample?'Sample: ':''}${same?'Keep your sens':`${sg>last.sens?'Raise':'Lower'} your sens to ${sg}`} (${last.at})</h3><p>At ${last.sens} your first flicks landed ${pct(last.g-1)} ${last.g>1?'long':'short'} ${same?'which is close enough to leave it.':`so ${sg} should land closer to the target today.`}</p>${same||sg===p.sens?'':`<p><button id="applySens" class="pri" style="margin-top:8px">Use ${sg} as my sens</button></p>`}</div><div class="big ${same?'':last.g>1?'o':'u'}">${last.sens} → ${sg}</div>`;
+  $('applySens')?.addEventListener('click',()=>{const old=p.sens;p.sens=sg;fill();syncCm();save();renderAll();$('status').innerHTML=`In-game sens set to ${sg}. Change it in your game too. <button id="undoSens" style="min-height:36px;padding:4px 10px">Undo</button>`;$('undoSens').addEventListener('click',()=>{p.sens=old;fill();syncCm();save();renderAll();$('status').textContent=`Back to ${old}.`})});
+  const rows=d.slice(-10),mx=Math.max(...rows.map(r=>Math.abs(r.g-1)),0.03);
+  $('dHist').innerHTML=rows.map(r=>`<div class="m"><span>${r.at} · ${(+r.sens).toFixed(2)}</span><div class="bar" style="height:14px"><i style="${r.g>1?`left:50%;background:var(--over)`:`right:50%;background:var(--under)`};width:${(Math.abs(r.g-1)/mx*50).toFixed(1)}%"></i></div><span class="chg ${r.g>1?'o':'u'}" style="font-size:15px">${pct(r.g-1)}</span></div>`).join('');
+}
+function spark(vals){
+  const w=120,h=30,pts=vals.map((v,i)=>v==null?null:[vals.length>1?i/(vals.length-1)*(w-6)+3:w/2,v]).filter(Boolean);
+  if(!pts.length)return'';
+  const mx=Math.max(0.05,...pts.map(p=>Math.abs(p[1]))),y=v=>(h-4)-Math.abs(v)/mx*(h-8);
+  const last=pts[pts.length-1];
+  return`<svg class="spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><line x1="0" x2="${w}" y1="${h-4}" y2="${h-4}" stroke="var(--line)"/><polyline points="${pts.map(p=>p[0].toFixed(1)+','+y(p[1]).toFixed(1)).join(' ')}" fill="none" stroke="var(--mute)" stroke-width="1.5"/><circle cx="${last[0].toFixed(1)}" cy="${y(last[1]).toFixed(1)}" r="3" fill="var(${last[1]>0?'--over':'--under'})"/></svg>`;
+}
+function renderTrain(){
+  const base=binSummary(S.base),hist=S.train||[],tb=$('trT').tBodies[0];
+  if(!hist.length){$('trSum').textContent=S.sample?'':'No training sessions yet. Press Train weak directions to start one.';tb.innerHTML='';if(!S.sample)return}
+  const order=[...Array(B).keys()].sort((a,b)=>Math.abs(base[b]??0)-Math.abs(base[a]??0));
+  const latest=b=>{for(let i=hist.length-1;i>=0;i--)if(hist[i].bins[b]!=null)return hist[i].bins[b];return null};
+  const weak=order.slice(0,4),avg=a=>mean(a.filter(v=>v!=null).map(Math.abs))*100;
+  const b0=avg(weak.map(b=>base[b])),b1=avg(weak.map(latest));
+  $('trSum').textContent=(S.sample?'Sample history. ':'')+`${hist.length} training session${hist.length>1?'s':''}, latest ${hist[hist.length-1].at}. In your 4 weakest directions the average landing error went from ${b0.toFixed(1)}% to ${isFinite(b1)?b1.toFixed(1)+'%':'not enough data yet'}.`;
+  tb.innerHTML=order.map(b=>{
+    const v0=base[b],v1=latest(b),ch=v0!=null&&v1!=null?Math.abs(v1)-Math.abs(v0):null;
+    const f=v=>v==null?'–':`<span class="${v>0?'o':'u'}">${pct(v)}</span>`;
+    return`<tr><td><span class="arr" style="transform:rotate(${-b*STEP}deg)">→</span> ${b*STEP}° ${dirName(b*STEP)}</td><td>${f(v0)}</td><td>${f(v1)}</td><td>${spark([v0,...hist.map(h=>h.bins[b])])}</td><td>${ch==null?'':`<span class="${ch<=0?'u':'o'}">${ch<=0?'closer by ':'further by '}${Math.abs(ch*100).toFixed(1)} pts</span>`}</td></tr>`;
+  }).join('');
+}
+function exportObj(L){
+  const p=S.profile;
+  return{format:'vector-tune-lut',version:1,angle_convention:'0° = right, 90° = up, counter-clockwise; linear blend between rows',bins:B,step_deg:STEP,baseline_dpi:p.dpi,
+    correction_strength:p.strength/100,keep_overall_sensitivity:p.keep,profile:{game:p.game,cm_per_360:p.cm,grip:p.grip},flicks:L.total,
+    rows:L.m.map((m,b)=>({angle_deg:b*STEP,multiplier:+m.toFixed(4),effective_dpi:Math.round(p.dpi*m),flicks:L.n[b],landing_ratio:+(L.s[b]/L.ref).toFixed(4)}))};
+}
+function renderExport(L){$('json').textContent=JSON.stringify(exportObj(L),null,2)}
+async function copy(txt,btn){const o=btn.textContent;try{await navigator.clipboard.writeText(txt);btn.textContent='Copied'}catch(e){btn.textContent='Select the text below'}setTimeout(()=>btn.textContent=o,1600)}
+$('cpJson').addEventListener('click',e=>copy($('json').textContent,e.currentTarget));
+$('cpCsv').addEventListener('click',e=>{const o=exportObj(curL);copy('angle_deg,multiplier,effective_dpi,flicks,landing_ratio\n'+o.rows.map(r=>[r.angle_deg,r.multiplier,r.effective_dpi,r.flicks,r.landing_ratio].join(',')).join('\n'),e.currentTarget)});
+$('btnClear').addEventListener('click',()=>{
+  prev=JSON.parse(JSON.stringify(S));const p=S.profile;S=defaults();S.profile=p;save();renderAll();
+  $('status').innerHTML='Your data was cleared and sample data is back. <button id="undo" style="min-height:36px;padding:4px 10px">Undo</button>';
+  $('undo').addEventListener('click',()=>{if(prev){S=prev;prev=null;save();renderAll();$('status').textContent='Restored.'}});
+});
+$('btnBase').addEventListener('click',()=>startSession('base'));
+$('btnVerify').addEventListener('click',()=>startSession('verify'));
+$('btnTrain').addEventListener('click',()=>startSession('train'));
+$('btnDaily').addEventListener('click',()=>startSession('daily'));
+$('btnMeasure').addEventListener('click',startMeasure);
+
+/* ---------- profile + persistence ---------- */
+const F=['game','sens','cm','dpi','fov','grip','habit','mode','match','speed','strength','keep'];
+function syncCm(){const p=S.profile,y=YAW[p.game];if(y&&p.sens>0&&p.dpi>0){p.cm=+(360/(p.dpi*p.sens*y)*2.54).toFixed(1);$('cm').value=p.cm}}
+function fill(){for(const k of F){const e=$(k);if(e.type==='checkbox')e.checked=!!S.profile[k];else e.value=S.profile[k]}}
+$('fs').addEventListener('input',()=>{
+  const was=S.profile.game;
+  for(const k of F){const e=$(k);S.profile[k]=e.type==='checkbox'?e.checked:(e.type==='number'||e.type==='range')?(+e.value||0):e.value}
+  if(S.profile.dpi<=0)S.profile.dpi=800;
+  if(S.profile.game!==was&&GAMES[S.profile.game]){S.profile.fov=GAMES[S.profile.game].fov;$('fov').value=S.profile.fov}
+  syncCm();
+  save();renderAll();
+});
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function start(d){
+  if(d&&d.profile&&Array.isArray(d.base))S=d;
+  else{try{const x=JSON.parse(localStorage.getItem(KEY)||'null');if(x&&x.profile&&Array.isArray(x.base))S=x}catch(e){}}
+  if(S.profile&&S.profile.v!==2){S.profile.v=2;S.profile.match=false;S.profile.speed=1;S.profile.fov=S.profile.fov||110}
+  S.profile={...defaults().profile,...S.profile};S.verify=S.verify||[];S.train=S.train||[];if(!S.daily){S.daily=sampleDaily();S.dailySample=true}
+  fill();syncCm();renderAll();
+  if(matchMedia('(pointer: coarse)').matches&&!matchMedia('(any-pointer: fine)').matches)$('status').textContent='The flick test needs a mouse. You can still browse the sample results on this device.';
+  window.claude?.hot?.snapshot?.(()=>S);
+}
+const hot=window.claude?.hot;
+hot?.ready?hot.ready(start):start(hot?.data??{});
+}
+</script>
+</body>
+</html>
